@@ -6,6 +6,7 @@ import kr.dhl.studyapp.i18n.L
 import kr.dhl.studyapp.notify.Alarms
 import kr.dhl.studyapp.notify.Notify
 import kr.dhl.studyapp.notify.SyncWorker
+import kr.dhl.studyapp.wake.Wake
 
 class App : Application() {
     override fun onCreate() {
@@ -14,5 +15,6 @@ class App : Application() {
         Notify.channels(this)
         SyncWorker.schedule(this)
         Alarms.scheduleBriefing(this)
+        Wake.schedule(this)
     }
 }

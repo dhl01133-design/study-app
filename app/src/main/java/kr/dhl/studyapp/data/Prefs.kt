@@ -17,6 +17,8 @@ class Prefs(ctx: Context) {
     var offsetsText by string("offsets", "6,1", clean = { it.trim() })
     var themeMode by string("theme", "system")                 // system | light | dark
     var langMode by string("lang", "en")                       // en (default) | ko | system
+    var wakeText by string("wake", "", clean = { it.trim() })        // blank = no wake-up alarm
+    var wakeCountText by string("wake_count", "3", clean = { it.trim() })
     var onlyIcampus by boolean("only_icampus", false)
     var notifiedBuild by int("notified_build", 0)                  // last build an update notification was shown for
 
@@ -29,6 +31,12 @@ class Prefs(ctx: Context) {
 
     val briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(briefingText.padStart(5, '0')) }.getOrDefault(LocalTime.of(8, 17))
+
+    val wakeTime: LocalTime?
+        get() = if (wakeText.isEmpty()) null else runCatching { LocalTime.parse(wakeText.padStart(5, '0')) }.getOrNull()
+
+    val wakeCount: Int
+        get() = (wakeCountText.toIntOrNull() ?: 3).coerceIn(1, 10)
 
     /** Hours before a deadline at which alarms ring. */
     val alarmOffsets: List<Int>

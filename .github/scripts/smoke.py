@@ -249,6 +249,26 @@ adb("shell", "input", "keyevent", "KEYCODE_HOME")
 time.sleep(4)
 shot("8_widget_home")
 
+# 5c. Wake-up alarm: ring, check the problem screen, a wrong answer keeps it ringing, then stop it
+start("--ez", "demoWake", "true")
+time.sleep(4)
+prob = find(lambda t: t.startswith("f(x) ="))
+shot("10_wake")
+log("wake: " + (prob[0] if prob else "problem not shown"))
+if prob:
+    adb("shell", "input", "text", "99999")
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    time.sleep(1.5)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    still = find(lambda t: t.startswith("f(x) ="))
+    log("wake after wrong answer + back: " + (still[0] if still else "closed (bad)"))
+start("--ez", "demoWakeStop", "true")
+time.sleep(2)
+log("wake after stop: " + ("still open (bad)" if find(lambda t: t.startswith("f(x) =")) else "closed"))
+adb("shell", "input", "keyevent", "KEYCODE_HOME")
+
 # 6. Alarms scheduled by the app
 alarms = adb("shell", "dumpsys", "alarm", check=False)
 lines = [l.strip() for l in alarms.splitlines() if PKG in l]

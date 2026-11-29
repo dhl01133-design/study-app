@@ -12,6 +12,7 @@ Personal app that replaces the KakaoTalk briefing and deadline alarms. The cloud
 | `notify` | `Alarms`, `Notify`, `Receivers`, `SyncWorker` | AlarmManager scheduling, notifications, alarm/boot receivers, 3-hourly sync |
 | `update` | `Updater`, `InstallReceiver` | In-app updates from the private repo's `latest` release |
 | `widget` | `TodayWidget`, `SliceBitmap` | Home-screen widget (Glance) with today's time bar and list |
+| `wake` | `Wake`, `WakeService`, `WakeActivity`, `Problems` | Wake-up alarm that rings until a few f′(k) problems are solved |
 | `ui` | `Theme`, `Components`, `AppRoot`, `BriefingScreen`, `SliceBar`, `TodoScreen`, `TaskViews`, `UpdateViews`, `SettingsScreen` | Compose screens |
 | `i18n` | `Lang` | 한국어 / English (`tr(ko, en)`) |
 

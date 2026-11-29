@@ -55,6 +55,7 @@ import kr.dhl.studyapp.data.Store
 import kr.dhl.studyapp.i18n.L
 import kr.dhl.studyapp.i18n.tr
 import kr.dhl.studyapp.notify.Notify
+import kr.dhl.studyapp.wake.Wake
 import kr.dhl.studyapp.update.UpdateState
 import kr.dhl.studyapp.update.Updater
 import kr.dhl.studyapp.widget.TodayWidget
@@ -76,6 +77,8 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
     var market by remember { mutableStateOf(prefs.marketUrl) }
     var brief by remember { mutableStateOf(prefs.briefingText) }
     var offsets by remember { mutableStateOf(prefs.offsetsText) }
+    var wake by remember { mutableStateOf(prefs.wakeText) }
+    var wakeCount by remember { mutableStateOf(prefs.wakeCountText) }
     var onlyIcampus by remember { mutableStateOf(prefs.onlyIcampus) }
 
     fun saveAndSync() {
@@ -85,6 +88,9 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
         prefs.marketUrl = market
         prefs.briefingText = brief
         prefs.offsetsText = offsets
+        prefs.wakeText = wake
+        prefs.wakeCountText = wakeCount
+        Wake.schedule(ctx)
         scope.launch {
             val s = runCatching { repo.sync() }.getOrNull()
             snackbar.showSnackbar(
@@ -172,11 +178,21 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
                 OutlinedTextField(offsets, { offsets = it }, Modifier.weight(1f), label = { Text(tr("알람 (시간 전)", "Alarms (h before)")) }, singleLine = true, colors = fieldColors, shape = fieldShape)
             }
             Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(wake, { wake = it }, Modifier.weight(1f), label = { Text(tr("기상", "Wake-up")) }, placeholder = { Text("07:00", color = p.faint) }, singleLine = true, colors = fieldColors, shape = fieldShape)
+                OutlinedTextField(wakeCount, { wakeCount = it }, Modifier.weight(1f), label = { Text(tr("문제 수", "Problems")) }, singleLine = true, colors = fieldColors, shape = fieldShape)
+            }
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(tr("브리핑 테스트", "Test briefing"), Modifier.weight(1f)) { Notify.briefing(ctx, Store.snapshot.value) }
                 Pill(tr("알람 테스트", "Test alarm"), Modifier.weight(1f)) {
                     Notify.deadline(ctx, 999, tr("테스트", "Test"), tr("마감 알람 소리 확인", "Checking the alarm sound"), LocalDateTime.now().plusHours(1), emptyList())
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Pill(tr("기상 알람 테스트", "Test wake-up"), Modifier.fillMaxWidth()) {
+                prefs.wakeCountText = wakeCount
+                Wake.ringNow(ctx)
             }
             val pm = ctx.getSystemService(PowerManager::class.java)
             if (pm != null && !pm.isIgnoringBatteryOptimizations(ctx.packageName)) {

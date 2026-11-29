@@ -1,0 +1,117 @@
+package kr.dhl.studyapp.wake
+
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kr.dhl.studyapp.data.Prefs
+import kr.dhl.studyapp.ui.AppTheme
+import kr.dhl.studyapp.ui.pal
+
+/** Shown over the lock screen while the wake-up alarm rings; solving the problems stops it. */
+class WakeActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableEdgeToEdge()
+        val prefs = Prefs(this)
+        setContent {
+            AppTheme(prefs.themeMode) {
+                val ringing by Wake.ringing.collectAsState()
+                LaunchedEffect(ringing) { if (!ringing) finish() }
+                Quiz(prefs.wakeCount) { Wake.stop(this) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Quiz(count: Int, onSolved: () -> Unit) {
+    val p = pal
+    var solved by rememberSaveable { mutableIntStateOf(0) }
+    var problem by remember { mutableStateOf(Problems.next()) }
+    var input by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    BackHandler { }  // no way out but the answers
+
+    fun check() {
+        if (input.trim().toIntOrNull() == problem.answer) {
+            solved++
+            if (solved >= count) { onSolved(); return }
+        }
+        problem = Problems.next()
+        input = ""
+    }
+
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("${solved + 1}/$count", fontSize = 15.sp, color = p.sub)
+        Spacer(Modifier.height(28.dp))
+        Text(problem.f, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = p.text, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Text(problem.at + " = ?", fontSize = 22.sp, color = p.accent)
+        Spacer(Modifier.height(36.dp))
+        OutlinedTextField(
+            input, { s -> input = s.filter { it.isDigit() || it == '-' }.take(5) },
+            Modifier.fillMaxWidth().focusRequester(focus),
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 28.sp, textAlign = TextAlign.Center, color = p.text),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { check() }),
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                focusedBorderColor = p.text, unfocusedBorderColor = p.line, cursorColor = p.accent,
+            ),
+        )
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}

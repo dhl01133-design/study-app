@@ -75,6 +75,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ctx = context.applicationContext
         Alarms.reschedule(ctx, Repo(ctx).load())
+        kr.dhl.studyapp.wake.Wake.schedule(ctx)
         SyncWorker.now(ctx)
     }
 }
