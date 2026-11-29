@@ -7,7 +7,6 @@ import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kr.dhl.studyapp.MainActivity
 import kr.dhl.studyapp.data.Prefs
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -19,17 +18,18 @@ object Wake {
     /** True while the alarm is ringing; [WakeActivity] closes when it turns false. */
     val ringing = MutableStateFlow(false)
 
+    /** The next wake-up, or null when every day is off. */
+    fun next(ctx: Context): LocalDateTime? = Prefs(ctx).wakePlan().next(LocalDateTime.now())
+
     /** Schedules the next wake-up, or cancels it when no time is set. */
     fun schedule(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val op = PendingIntent.getForegroundService(ctx, CODE, Intent(ctx, WakeService::class.java), FLAGS)
-        val time = Prefs(ctx).wakeTime
-        if (time == null) {
+        val next = next(ctx)
+        if (next == null) {
             am.cancel(op)
             return
         }
-        var next = LocalDate.now().atTime(time)
-        if (!next.isAfter(LocalDateTime.now().plusMinutes(1))) next = next.plusDays(1)
         val millis = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val show = PendingIntent.getActivity(ctx, CODE, Intent(ctx, MainActivity::class.java), FLAGS)
         runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, show), op) }

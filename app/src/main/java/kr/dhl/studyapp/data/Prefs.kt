@@ -2,7 +2,9 @@ package kr.dhl.studyapp.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.time.LocalDate
 import java.time.LocalTime
+import kr.dhl.studyapp.wake.WakePlan
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -17,7 +19,9 @@ class Prefs(ctx: Context) {
     var offsetsText by string("offsets", "6,1", clean = { it.trim() })
     var themeMode by string("theme", "system")                 // system | light | dark
     var langMode by string("lang", "en")                       // en (default) | ko | system
-    var wakeText by string("wake", "", clean = { it.trim() })        // blank = no wake-up alarm
+    var wakeText by string("wake", "", clean = { it.trim() })        // old single time, used until days are set
+    var wakeDaysText by string("wake_days", "", clean = { it.replace(" ", "") })  // Mon..Sun, comma-separated, blank = off
+    var wakeDatesText by string("wake_dates", "", clean = { it.trim() })  // "12/24 off", "12/26 06:30"
     var wakeCountText by string("wake_count", "3", clean = { it.trim() })
     var onlyIcampus by boolean("only_icampus", false)
     var notifiedBuild by int("notified_build", 0)                  // last build an update notification was shown for
@@ -32,8 +36,10 @@ class Prefs(ctx: Context) {
     val briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(briefingText.padStart(5, '0')) }.getOrDefault(LocalTime.of(8, 17))
 
-    val wakeTime: LocalTime?
-        get() = if (wakeText.isEmpty()) null else runCatching { LocalTime.parse(wakeText.padStart(5, '0')) }.getOrNull()
+    fun wakePlan(today: LocalDate = LocalDate.now()) = WakePlan(
+        WakePlan.days(wakeDaysText.ifEmpty { wakeText }),
+        WakePlan.dates(wakeDatesText, today),
+    )
 
     val wakeCount: Int
         get() = (wakeCountText.toIntOrNull() ?: 3).coerceIn(1, 10)

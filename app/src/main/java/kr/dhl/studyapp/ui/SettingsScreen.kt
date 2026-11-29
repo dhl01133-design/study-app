@@ -1,5 +1,8 @@
 package kr.dhl.studyapp.ui
 
+import kr.dhl.studyapp.brief.Fmt
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.mutableStateListOf
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -77,7 +80,11 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
     var market by remember { mutableStateOf(prefs.marketUrl) }
     var brief by remember { mutableStateOf(prefs.briefingText) }
     var offsets by remember { mutableStateOf(prefs.offsetsText) }
-    var wake by remember { mutableStateOf(prefs.wakeText) }
+    val wakeDays = remember {
+        val parts = prefs.wakeDaysText.ifEmpty { List(7) { prefs.wakeText }.joinToString(",") }.split(',')
+        mutableStateListOf(*Array(7) { parts.getOrNull(it) ?: "" })
+    }
+    var wakeDates by remember { mutableStateOf(prefs.wakeDatesText) }
     var wakeCount by remember { mutableStateOf(prefs.wakeCountText) }
     var onlyIcampus by remember { mutableStateOf(prefs.onlyIcampus) }
 
@@ -88,7 +95,8 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
         prefs.marketUrl = market
         prefs.briefingText = brief
         prefs.offsetsText = offsets
-        prefs.wakeText = wake
+        prefs.wakeDaysText = wakeDays.joinToString(",") { it.trim() }
+        prefs.wakeDatesText = wakeDates
         prefs.wakeCountText = wakeCount
         Wake.schedule(ctx)
         scope.launch {
@@ -96,7 +104,7 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
             snackbar.showSnackbar(
                 when {
                     s == null -> tr("동기화 실패", "Sync failed")
-                    s.errors.isEmpty() -> tr("저장됨", "Saved")
+                    s.errors.isEmpty() -> tr("저장됨", "Saved") + (Wake.next(ctx)?.let { " · " + tr("기상 ", "wake-up ") + Fmt.day(it.toLocalDate()) + " " + "%02d:%02d".format(it.hour, it.minute) } ?: "")
                     else -> s.errors.first()
                 },
             )
@@ -178,10 +186,35 @@ fun SettingsScreen(repo: Repo, snackbar: SnackbarHostState) {
                 OutlinedTextField(offsets, { offsets = it }, Modifier.weight(1f), label = { Text(tr("알람 (시간 전)", "Alarms (h before)")) }, singleLine = true, colors = fieldColors, shape = fieldShape)
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(wake, { wake = it }, Modifier.weight(1f), label = { Text(tr("기상", "Wake-up")) }, placeholder = { Text("07:00", color = p.faint) }, singleLine = true, colors = fieldColors, shape = fieldShape)
-                OutlinedTextField(wakeCount, { wakeCount = it }, Modifier.weight(1f), label = { Text(tr("문제 수", "Problems")) }, singleLine = true, colors = fieldColors, shape = fieldShape)
+            Text(tr("기상", "Wake-up"), fontSize = 13.sp, color = p.sub, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+            val dayNames = if (L.en) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") else listOf("월", "화", "수", "목", "금", "토", "일")
+            for (row in listOf(0..3, 4..7)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (i in row) {
+                        if (i < 7) {
+                            OutlinedTextField(
+                                wakeDays[i], { wakeDays[i] = it }, Modifier.weight(1f),
+                                label = { Text(dayNames[i]) }, singleLine = true, colors = fieldColors, shape = fieldShape,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(fontSize = 14.sp),
+                            )
+                        } else {
+                            OutlinedTextField(
+                                wakeCount, { wakeCount = it }, Modifier.weight(1f),
+                                label = { Text(tr("문제", "Qs")) }, singleLine = true, colors = fieldColors, shape = fieldShape,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(fontSize = 14.sp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
             }
+            OutlinedTextField(
+                wakeDates, { wakeDates = it }, Modifier.fillMaxWidth(),
+                label = { Text(tr("날짜별", "Dates")) }, placeholder = { Text("12/24 off\n12/26 06:30", color = p.faint) },
+                minLines = 2, colors = fieldColors, shape = fieldShape,
+            )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(tr("브리핑 테스트", "Test briefing"), Modifier.weight(1f)) { Notify.briefing(ctx, Store.snapshot.value) }
