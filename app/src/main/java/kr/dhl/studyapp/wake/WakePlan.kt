@@ -26,7 +26,8 @@ class WakePlan(val days: List<LocalTime?>, val dates: Map<LocalDate, LocalTime?>
 
     companion object {
         fun time(s: String): LocalTime? {
-            val m = Regex("""^(\d{1,2})[:.](\d{2})$""").find(s.trim()) ?: return null
+            // "7:00", "7.00" or number-pad "700" / "0700"
+            val m = Regex("""^(\d{1,2})[:.]?(\d{2})$""").find(s.trim()) ?: return null
             val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt()
             return if (h in 0..23 && min in 0..59) LocalTime.of(h, min) else null
         }
