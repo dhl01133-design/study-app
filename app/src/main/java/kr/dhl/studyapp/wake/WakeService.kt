@@ -7,22 +7,21 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import kr.dhl.studyapp.R
 import kr.dhl.studyapp.i18n.tr
 
-/** Rings and vibrates until the problems are solved in [WakeActivity] (or 30 minutes pass). */
+/** Rings and vibrates until the problems are solved in [WakeActivity]; nothing else stops it. */
 class WakeService : Service() {
     private var player: MediaPlayer? = null
-    private val handler = Handler(Looper.getMainLooper())
+    private var savedVolume = -1
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -56,12 +55,19 @@ class WakeService : Service() {
         Wake.ringing.value = true
         Wake.schedule(this)  // tomorrow
         runCatching { startActivity(Intent(this, WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ Wake.stop(this) }, MAX_RING_MS)
-        return START_NOT_STICKY
+        return START_STICKY  // if Android kills the process, it comes back ringing
     }
 
     private fun start() {
+        // Keep the alarm audible: at least 70% alarm volume while ringing, restored afterwards.
+        val audio = getSystemService(AudioManager::class.java)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        val cur = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val min = (max * 7 + 9) / 10
+        if (cur < min) {
+            savedVolume = cur
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, min, 0) }
+        }
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         player = runCatching {
@@ -82,8 +88,12 @@ class WakeService : Service() {
     @Suppress("DEPRECATION")
     private fun vibrator() = getSystemService(Vibrator::class.java)
 
+    override fun onTaskRemoved(rootIntent: Intent?) = Unit  // swiping the app away doesn't stop it
+
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        if (savedVolume >= 0) runCatching {
+            getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
+        }
         player?.runCatching { stop(); release() }
         player = null
         vibrator()?.cancel()
@@ -94,6 +104,5 @@ class WakeService : Service() {
     companion object {
         private const val CHANNEL = "wake"
         private const val ID = 3
-        private const val MAX_RING_MS = 30 * 60 * 1000L
     }
 }
