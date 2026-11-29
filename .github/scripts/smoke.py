@@ -193,6 +193,9 @@ time.sleep(4)
 start("--ei", "tab", "2")
 time.sleep(1)
 shot("4_settings")
+adb("shell", "input", "swipe", "540", "1800", "540", "700", "400")
+time.sleep(1)
+shot("4_settings_wake")
 
 # 4b. Dark mode
 start("--es", "theme", "dark", "--ei", "tab", "0")
