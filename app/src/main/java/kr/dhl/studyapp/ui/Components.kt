@@ -88,12 +88,15 @@ fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
 
 /** Time · title · course row used in the briefing lists. */
 @Composable
-fun LineRow(l: Line) {
+fun LineRow(l: Line, dim: Boolean = false) {
     val p = pal
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Text(l.time, fontSize = 14.sp, color = p.sub, modifier = Modifier.width(92.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = if (dim) 3.dp else 6.dp), verticalAlignment = Alignment.Top) {
+        Text(l.time, fontSize = if (dim) 13.sp else 14.sp, color = p.sub, modifier = Modifier.width(92.dp))
         Column(Modifier.weight(1f)) {
-            Text(l.title, fontSize = 15.sp, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                l.title, fontSize = if (dim) 14.sp else 16.sp, color = if (dim) p.sub else p.text,
+                fontWeight = if (dim) FontWeight.Normal else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             CourseLabel(l.course)
         }
     }

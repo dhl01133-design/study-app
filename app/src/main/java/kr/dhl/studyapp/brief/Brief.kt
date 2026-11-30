@@ -29,7 +29,24 @@ object Brief {
     private val HW = Regex("hw\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
 
     /** Tasks shown in the app (🤖 bookkeeping tasks hidden; optionally only `icampus`). */
-    fun tasks(s: Snapshot, p: Prefs) = s.tasks.filter { !it.isBookkeeping && (!p.onlyIcampus || it.isIcampus) }
+    fun tasks(s: Snapshot, p: Prefs) = s.tasks.filter { !it.isBookkeeping && !it.isRoutine && (!p.onlyIcampus || it.isIcampus) }
+
+    /** Today's routine items (label sleep/routine) on one quiet line: "01:00 Wind down · 18:00 Caffeine cutoff". */
+    fun routine(s: Snapshot, today: LocalDate): String = s.tasks
+        .filter { it.isRoutine && it.date != null && !it.date!!.isAfter(today) }
+        .sortedBy { it.time }
+        .joinToString(" · ") { t ->
+            val name = t.title.dropWhile { !it.isLetterOrDigit() }.trim()
+            (t.time?.let { Fmt.time(it) + " " } ?: "") + name
+        }
+
+    /** Today's to-dos, by time. */
+    fun todayTasks(s: Snapshot, p: Prefs, today: LocalDate): List<Line> =
+        tasks(s, p).filter { it.date == today }.sortedBy { it.planned }.map { taskLine(it, tr("오늘", "Today")) }
+
+    /** Today's calendar events, by time. */
+    fun todayEvents(s: Snapshot, today: LocalDate): List<Line> =
+        s.events.filter { it.occursOn(today) }.sortedBy { it.start }.map { eventLine(it, today) }
 
     /**
      * Deadlines in (from, to]: open `icampus` tasks (real deadline) and calendar deadline events.
@@ -54,10 +71,7 @@ object Brief {
             .map { (t, due) -> Line(Fmt.md(due.toLocalDate()), t.course, t.title) }
 
     fun todayLines(s: Snapshot, p: Prefs, today: LocalDate): List<Line> {
-        val events = s.events.filter { it.occursOn(today) }.sortedBy { it.start }.map { eventLine(it, today) }
-        val tasks = tasks(s, p).filter { it.date == today }.sortedBy { it.planned }
-            .map { taskLine(it, tr("오늘", "Today")) }
-        return events + tasks
+        return todayEvents(s, today) + todayTasks(s, p, today)
     }
 
     /** The 7 days after today: tasks, deadline events and other non-class events. */
@@ -105,10 +119,10 @@ object Brief {
     // ---- notification text ----
 
     fun headline(s: Snapshot, p: Prefs, today: LocalDate): String {
-        val n = todayLines(s, p, today).size
+        val n = todayTasks(s, p, today).size
         val free = Fmt.duration(DaySlice.of(s, today).freeHours)
         val overdue = overdue(s, p, today).size
-        return tr("오늘 ${n}개 · 빈 시간 $free", "$n today · $free free") +
+        return tr("할 일 ${n}개 · 빈 시간 $free", "$n to do · $free free") +
             if (overdue > 0) tr(" · 기한 지남 $overdue", " · $overdue overdue") else ""
     }
 
@@ -117,7 +131,7 @@ object Brief {
         val overdue = overdue(s, p, today)
         if (overdue.isNotEmpty()) out += tr("기한 지남: ", "Overdue: ") + overdue.take(4).joinToString(", ") { it.title }
 
-        val lines = todayLines(s, p, today)
+        val lines = todayTasks(s, p, today) + todayEvents(s, today)
         if (lines.isEmpty()) out += tr("오늘 일정 없음", "Nothing today")
         lines.take(6).forEach { out += "${it.time}  ${withCourse(it.course, it.title)}" }
 

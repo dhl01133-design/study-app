@@ -14,6 +14,7 @@ object Demo {
         val tasks = listOf(
             TaskItem("demo1", "DEMO 끌어서 옮기기", dueIn5, labels = ic, priority = 3, dueDate = day(0), dueTime = "19:30"),
             TaskItem("demo2", "[선형대수학] WeBWorK hw11", "$dueIn5 예상", labels = ic, priority = 2, dueDate = day(2), dueTime = "17:00"),
+            TaskItem("demo8", "☕ Caffeine cutoff", labels = listOf("sleep"), dueDate = day(0), dueTime = "18:00", recurring = true),
             TaskItem("demo3", "Report 3", projectName = "경제학입문", labels = ic, priority = 4, dueDate = day(-2)),
             TaskItem("demo4", "12주차 · Chapter 23", "$dueIn5 · 동영상", projectName = "General Chemistry 2", labels = ic, priority = 3, dueDate = day(1), dueTime = "13:00"),
             TaskItem("demo5", "[과제2] M1의 소득유통속도와 이자율", projectName = "경제학입문", labels = ic, priority = 3, dueDate = day(3), dueTime = "15:00"),

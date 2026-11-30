@@ -67,7 +67,7 @@ class TodayWidget : GlanceAppWidget() {
         L.apply(repo.prefs.langMode)
         val s = repo.load()
         val today = LocalDate.now()
-        val lines = Brief.todayLines(s, repo.prefs, today)
+        val lines = Brief.todayTasks(s, repo.prefs, today) + Brief.todayEvents(s, today)
         val overdue = Brief.overdue(s, repo.prefs, today).size
         val slice = DaySlice.of(s, today)
         val upcoming = Brief.upcoming(s, LocalDateTime.now()).filter { !it.isDeadline }.take(1)
@@ -131,9 +131,14 @@ class TodayWidget : GlanceAppWidget() {
                 Spacer(GlanceModifier.width(18.dp))
             }
             Spacer(GlanceModifier.width(8.dp))
-            Text(l.time, style = TextStyle(color = SUB, fontSize = 12.sp), modifier = GlanceModifier.width(84.dp))
+            Text(l.time, style = TextStyle(color = SUB, fontSize = 12.sp), modifier = GlanceModifier.width(76.dp))
             Column(GlanceModifier.defaultWeight()) {
-                Text(l.title, style = TextStyle(color = TEXT, fontSize = 13.sp), maxLines = 1)
+                val task = l.taskId != null
+                Text(
+                    l.title,
+                    style = TextStyle(color = if (task) TEXT else SUB, fontSize = if (task) 14.sp else 12.sp, fontWeight = if (task) FontWeight.Medium else FontWeight.Normal),
+                    maxLines = 1,
+                )
                 if (l.course.isNotEmpty()) {
                     val base = Color(Courses.color(l.course))
                     Text(

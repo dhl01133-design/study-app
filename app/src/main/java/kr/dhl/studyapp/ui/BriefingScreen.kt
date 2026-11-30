@@ -48,7 +48,9 @@ fun BriefingScreen(s: Snapshot, prefs: Prefs, syncing: Boolean, onRefresh: () ->
     val today = now.toLocalDate()
     val upcoming = Brief.upcoming(s, now)
     val overdue = Brief.overdue(s, prefs, today)
-    val todayLines = Brief.todayLines(s, prefs, today)
+    val todayTasks = Brief.todayTasks(s, prefs, today)
+    val todayEvents = Brief.todayEvents(s, today)
+    val routine = Brief.routine(s, today)
     val week = Brief.week(s, prefs, today)
     val slice = DaySlice.of(s, today)
 
@@ -63,7 +65,7 @@ fun BriefingScreen(s: Snapshot, prefs: Prefs, syncing: Boolean, onRefresh: () ->
         if (upcoming.isNotEmpty()) item { UpcomingLines(upcoming) }
         item {
             Row {
-                Stat("${todayLines.size}", tr("오늘", "Today"), Modifier.weight(1f))
+                Stat("${todayTasks.size}", tr("할 일", "To do"), Modifier.weight(1f))
                 Stat(Fmt.duration(slice.freeHours), tr("빈 시간", "Free"), Modifier.weight(1f), p.good)
                 Stat("${week.sumOf { it.second.size }}", tr("7일", "7 days"), Modifier.weight(1f))
                 Stat("${overdue.size}", tr("기한 지남", "Overdue"), Modifier.weight(1f), if (overdue.isNotEmpty()) p.danger else p.text)
@@ -76,16 +78,22 @@ fun BriefingScreen(s: Snapshot, prefs: Prefs, syncing: Boolean, onRefresh: () ->
             Section(tr("기한 지남", "Overdue"), titleColor = p.danger) { overdue.forEach { LineRow(it) } }
         }
         item {
+            Section(tr("할 일", "To do")) {
+                if (todayTasks.isEmpty()) Text(tr("없음", "Nothing"), color = p.sub, fontSize = 14.sp)
+                todayTasks.forEach { LineRow(it) }
+            }
+        }
+        item {
             Section(tr("시간", "Time")) {
                 SliceBar(slice, now.toLocalTime())
                 if (slice.free.isEmpty()) Text(tr("빈 시간 없음", "No free time"), color = p.sub, fontSize = 14.sp)
                 slice.free.forEach { (start, end) -> FreeRow(start, end) }
             }
         }
-        item {
-            Section(tr("오늘", "Today")) {
-                if (todayLines.isEmpty()) Text(tr("없음", "Nothing"), color = p.sub, fontSize = 14.sp)
-                todayLines.forEach { LineRow(it) }
+        if (todayEvents.isNotEmpty() || routine.isNotEmpty()) item {
+            Section(tr("일정", "Schedule")) {
+                todayEvents.forEach { LineRow(it, dim = true) }
+                if (routine.isNotEmpty()) Text(routine, fontSize = 13.sp, color = p.faint, modifier = Modifier.padding(top = 6.dp))
             }
         }
         if (s.markets.isNotEmpty()) item {

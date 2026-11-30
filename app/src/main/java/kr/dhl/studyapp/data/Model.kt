@@ -29,6 +29,9 @@ data class TaskItem(
     val isIcampus: Boolean get() = "icampus" in labels
     val isBookkeeping: Boolean get() = content.startsWith("🤖")
 
+    /** Daily routine (sleep, caffeine…): shown quietly, never counted as a to-do. */
+    val isRoutine: Boolean get() = labels.any { it == "sleep" || it == "routine" }
+
     /** Planned date/time, 23:59 when there's no time. */
     val planned: LocalDateTime? get() = date?.atTime(time ?: END_OF_DAY)
 
