@@ -30,8 +30,9 @@ def adb(*args, check=True):
     return r.stdout
 
 
-def shot(name):
-    dismiss_system_dialogs(nodes())
+def shot(name, fast=False):
+    if not fast:
+        dismiss_system_dialogs(nodes())
     data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
     with open(f"{OUT}/{name}.png", "wb") as f:
         f.write(data)
@@ -261,8 +262,8 @@ log("wake: " + (prob[0] if prob else "problem not shown"))
 if prob:
     adb("shell", "input", "text", "99999")
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
-    time.sleep(0.8)
-    shot("10_wake_wrong")
+    time.sleep(0.5)
+    shot("10_wake_wrong", fast=True)
     log("wake wrong feedback: " + ("shown" if find(lambda t: t == "Wrong") else "missing"))
     time.sleep(2.5)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -282,8 +283,8 @@ if prob:
         time.sleep(0.5)
         adb("shell", "input", "text", m.group(1))
         if i == 0:
-            time.sleep(0.3)
-            shot("10_wake_right")
+            time.sleep(0.2)
+            shot("10_wake_right", fast=True)
         time.sleep(1.5)
     open_now = find(lambda t: t.startswith("f(x) ="))
     svc = adb("shell", "dumpsys", "activity", "services", PKG, check=False)
