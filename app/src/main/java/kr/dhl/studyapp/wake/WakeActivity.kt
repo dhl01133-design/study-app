@@ -47,6 +47,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kr.dhl.studyapp.data.Prefs
 import kr.dhl.studyapp.data.Store
+import kr.dhl.studyapp.i18n.tr
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Box
 import kr.dhl.studyapp.ui.AppTheme
 import kr.dhl.studyapp.ui.pal
 
@@ -75,8 +78,8 @@ class WakeActivity : ComponentActivity() {
 }
 
 private val ProblemSaver = listSaver<Problem, Any>(
-    save = { listOf(it.f, it.at, it.answer) },
-    restore = { Problem(it[0] as String, it[1] as String, it[2] as Int) },
+    save = { listOf(it.f, it.at, it.answer, it.df) },
+    restore = { Problem(it[0] as String, it[1] as String, it[2] as Int, it[3] as String) },
 )
 
 @Composable
@@ -85,24 +88,29 @@ private fun Quiz(count: Int, onSolved: () -> Unit) {
     var solved by rememberSaveable { mutableIntStateOf(0) }
     var problem by rememberSaveable(stateSaver = ProblemSaver) { mutableStateOf(Problems.next()) }
     var input by rememberSaveable { mutableStateOf("") }
+    var verdict by remember { mutableStateOf<Boolean?>(null) }  // shown for a moment after each answer
     val focus = remember { FocusRequester() }
     BackHandler { }  // no way out but the answers
 
-    fun correct() {
-        solved++
-        input = ""
-        if (solved >= count) onSolved() else problem = Problems.next()
-    }
-
-    /** A right answer counts as soon as it's typed; Done on a wrong one gives a new problem. */
+    /** A right answer counts as soon as it's typed; Done on a wrong one shows the solution, then a new problem. */
     fun type(s: String) {
+        if (verdict != null) return
         input = s.filter { it.isDigit() || it == '-' }.take(5)
-        if (solved < count && input.toIntOrNull() == problem.answer) correct()
+        if (solved < count && input.toIntOrNull() == problem.answer) verdict = true
     }
 
     fun done() {
-        if (input.isEmpty() || solved >= count) return  // an empty Done (double Enter from some keyboards) is ignored
-        if (input.toIntOrNull() == problem.answer) correct() else { problem = Problems.next(); input = "" }
+        if (verdict != null || input.isEmpty() || solved >= count) return  // an empty Done (double Enter) is ignored
+        verdict = input.toIntOrNull() == problem.answer
+    }
+
+    LaunchedEffect(verdict) {
+        val v = verdict ?: return@LaunchedEffect
+        delay(if (v) 900 else 2500)
+        if (v) solved++
+        input = ""
+        verdict = null
+        if (solved >= count) onSolved() else problem = Problems.next()
     }
 
     Column(
@@ -116,6 +124,8 @@ private fun Quiz(count: Int, onSolved: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(problem.at + " = ?", fontSize = 22.sp, color = p.accent)
         Spacer(Modifier.height(36.dp))
+        val v = verdict
+        val border = when (v) { true -> p.accent; false -> p.text; null -> p.text }
         OutlinedTextField(
             input, ::type,
             Modifier.fillMaxWidth().focusRequester(focus)
@@ -127,9 +137,21 @@ private fun Quiz(count: Int, onSolved: () -> Unit) {
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                focusedBorderColor = p.text, unfocusedBorderColor = p.line, cursorColor = p.accent,
+                focusedBorderColor = border, unfocusedBorderColor = if (v == true) p.accent else p.line, cursorColor = p.accent,
             ),
         )
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.height(64.dp), contentAlignment = Alignment.TopCenter) {
+            when (v) {
+                true -> Text(tr("정답", "Correct"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
+                false -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr("오답", "Wrong"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                    Spacer(Modifier.height(6.dp))
+                    Text(problem.df + "   " + problem.at + " = " + problem.answer, fontSize = 16.sp, color = p.sub, textAlign = TextAlign.Center)
+                }
+                null -> Unit
+            }
+        }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
