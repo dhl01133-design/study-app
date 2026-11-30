@@ -56,7 +56,13 @@ fun SliceBar(slice: DaySlice, now: LocalTime = LocalTime.now()) {
             if (b.end <= FIRST_HOUR) continue
             val left = x(b.start)
             val width = x(b.end) - left
-            drawRoundRect(if (b.kind == BlockKind.CLASS) p.accent else p.busy, Offset(left, 0f), Size(max(width, 1f), h), r)
+            if (b.kind == BlockKind.RECAP) {
+                drawRoundRect(p.accentSoft, Offset(left, 0f), Size(max(width, 1f), h), r)
+                drawRoundRect(p.accent, Offset(left, 0f), Size(max(width, 1f), h), r, style = Stroke(1.5f.dp.toPx()))
+            } else {
+                drawRoundRect(if (b.kind == BlockKind.CLASS) p.accent else p.busy, Offset(left, 0f), Size(max(width, 1f), h), r)
+            }
+            paint.color = (if (b.kind == BlockKind.RECAP) p.accent else p.onBusy).toArgb()
             if (width > 24.dp.toPx()) {
                 val n = paint.breakText(b.title, true, width - 8.dp.toPx(), null)
                 drawContext.canvas.nativeCanvas.drawText(b.title.take(max(n, 1)), left + 4.dp.toPx(), h / 2 + 4.dp.toPx(), paint)

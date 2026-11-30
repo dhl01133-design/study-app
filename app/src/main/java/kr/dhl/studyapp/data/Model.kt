@@ -21,6 +21,7 @@ data class TaskItem(
     val dueTime: String? = null,    // HH:mm, null = all day
     val recurring: Boolean = false,
     val order: Int = 0,
+    val durationMin: Int? = null,   // Todoist duration, when set
 ) {
     val date: LocalDate? get() = dueDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val time: LocalTime? get() = dueTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -28,6 +29,9 @@ data class TaskItem(
     val title: String get() = Courses.strip(content)
     val isIcampus: Boolean get() = "icampus" in labels
     val isBookkeeping: Boolean get() = content.startsWith("🤖")
+
+    /** Review sessions (label recap): drawn on the time bar. */
+    val isRecap: Boolean get() = "recap" in labels
 
     /** Daily routine (sleep, caffeine…): shown quietly, never counted as a to-do. */
     val isRoutine: Boolean get() = labels.any { it == "sleep" || it == "routine" }

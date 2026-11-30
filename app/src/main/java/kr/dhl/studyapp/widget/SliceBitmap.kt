@@ -76,8 +76,20 @@ object SliceBitmap {
             if (b.end <= FIRST_HOUR) continue
             val left = x(b.start)
             val right = max(x(b.end), left + 1)
-            paint.color = (if (b.kind == BlockKind.CLASS) p.accent else p.busy).toArgb()
-            c.drawRoundRect(RectF(left, 0f, right, barH), r, r, paint)
+            val rect = RectF(left, 0f, right, barH)
+            if (b.kind == BlockKind.RECAP) {
+                paint.color = p.accentSoft.toArgb()
+                c.drawRoundRect(rect, r, r, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.5f * density
+                paint.color = p.accent.toArgb()
+                c.drawRoundRect(RectF(left + 0.75f * density, 0.75f * density, right - 0.75f * density, barH - 0.75f * density), r, r, paint)
+                paint.style = Paint.Style.FILL
+            } else {
+                paint.color = (if (b.kind == BlockKind.CLASS) p.accent else p.busy).toArgb()
+                c.drawRoundRect(rect, r, r, paint)
+            }
+            label.color = (if (b.kind == BlockKind.RECAP) p.accent else p.onBusy).toArgb()
             if (right - left > 22 * density) {
                 val n = label.breakText(b.title, true, right - left - 6 * density, null)
                 c.drawText(b.title.take(max(n, 1)), left + 3 * density, barH / 2 + 3 * density, label)

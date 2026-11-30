@@ -87,6 +87,10 @@ class Todoist(private val token: String) {
             dueTime = time,
             recurring = (due?.get("is_recurring") as? JsonPrimitive)?.booleanOrNull ?: false,
             order = (this["child_order"] as? JsonPrimitive)?.intOrNull ?: 0,
+            durationMin = (this["duration"] as? JsonObject)?.let { d ->
+                val amount = (d["amount"] as? JsonPrimitive)?.intOrNull ?: return@let null
+                if ((d["unit"] as? JsonPrimitive)?.contentOrNull == "day") amount * 24 * 60 else amount
+            },
         )
     }
 

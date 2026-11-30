@@ -9,7 +9,7 @@ import kotlin.math.min
 /** A span of hours within a day, e.g. 9.0 to 10.25. */
 typealias Span = Pair<Double, Double>
 
-enum class BlockKind { CLASS, OTHER }
+enum class BlockKind { CLASS, OTHER, RECAP }
 
 /** One timed event on the day, in hours since midnight. */
 data class Block(
@@ -52,7 +52,7 @@ data class DaySlice(val blocks: List<Block>, val travel: List<Span>, val free: L
                         fromYesterday = fromYesterday,
                         intoTomorrow = intoTomorrow,
                     )
-                }
+                } + recaps(s, d)
 
             val travel = mutableListOf<Span>()
             val classes = blocks.filter { it.kind == BlockKind.CLASS }
@@ -62,7 +62,7 @@ data class DaySlice(val blocks: List<Block>, val travel: List<Span>, val free: L
                 if (!first.fromYesterday) travel += (first.start - TRAVEL) to first.start
                 if (!last.intoTomorrow) travel += last.end to (last.end + TRAVEL)
             }
-            for (b in blocks.filter { it.kind != BlockKind.CLASS }) {
+            for (b in blocks.filter { it.kind == BlockKind.OTHER }) {
                 if (!b.fromYesterday) travel += (b.start - TRAVEL) to b.start
                 if (!b.intoTomorrow) travel += b.end to (b.end + TRAVEL)
             }
@@ -73,6 +73,18 @@ data class DaySlice(val blocks: List<Block>, val travel: List<Span>, val free: L
                 .filter { it.second - it.first >= MIN_FREE - EPS }
             return DaySlice(blocks, travelOnly, free)
         }
+
+        private const val RECAP_HOURS = 3.0
+
+        /** Timed recap tasks on [d], for their Todoist duration or 3 hours; no travel around them. */
+        private fun recaps(s: Snapshot, d: LocalDate): List<Block> = s.tasks
+            .filter { it.isRecap && it.date == d && it.time != null }
+            .map { t ->
+                val start = hours(t.time!!)
+                val end = min(24.0, start + (t.durationMin?.div(60.0) ?: RECAP_HOURS))
+                val title = t.title.replace(Regex("^(복습|recap)\\s*[:：·-]?\\s*", RegexOption.IGNORE_CASE), "")
+                Block(start, end, title, BlockKind.RECAP, fromYesterday = false, intoTomorrow = false)
+            }
 
         private fun hours(t: LocalTime) = t.hour + t.minute / 60.0
 
