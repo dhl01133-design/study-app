@@ -42,7 +42,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kr.dhl.studyapp.data.Prefs
+import kr.dhl.studyapp.data.Store
 import kr.dhl.studyapp.ui.AppTheme
 import kr.dhl.studyapp.ui.pal
 
@@ -70,22 +74,35 @@ class WakeActivity : ComponentActivity() {
     }
 }
 
+private val ProblemSaver = listSaver<Problem, Any>(
+    save = { listOf(it.f, it.at, it.answer) },
+    restore = { Problem(it[0] as String, it[1] as String, it[2] as Int) },
+)
+
 @Composable
 private fun Quiz(count: Int, onSolved: () -> Unit) {
     val p = pal
     var solved by rememberSaveable { mutableIntStateOf(0) }
-    var problem by remember { mutableStateOf(Problems.next()) }
+    var problem by rememberSaveable(stateSaver = ProblemSaver) { mutableStateOf(Problems.next()) }
     var input by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     BackHandler { }  // no way out but the answers
 
-    fun check() {
-        if (input.trim().toIntOrNull() == problem.answer) {
-            solved++
-            if (solved >= count) { onSolved(); return }
-        }
-        problem = Problems.next()
+    fun correct() {
+        solved++
         input = ""
+        if (solved >= count) onSolved() else problem = Problems.next()
+    }
+
+    /** A right answer counts as soon as it's typed; Done on a wrong one gives a new problem. */
+    fun type(s: String) {
+        input = s.filter { it.isDigit() || it == '-' }.take(5)
+        if (solved < count && input.toIntOrNull() == problem.answer) correct()
+    }
+
+    fun done() {
+        if (input.isEmpty() || solved >= count) return  // an empty Done (double Enter from some keyboards) is ignored
+        if (input.toIntOrNull() == problem.answer) correct() else { problem = Problems.next(); input = "" }
     }
 
     Column(
@@ -100,12 +117,13 @@ private fun Quiz(count: Int, onSolved: () -> Unit) {
         Text(problem.at + " = ?", fontSize = 22.sp, color = p.accent)
         Spacer(Modifier.height(36.dp))
         OutlinedTextField(
-            input, { s -> input = s.filter { it.isDigit() || it == '-' }.take(5) },
-            Modifier.fillMaxWidth().focusRequester(focus),
+            input, ::type,
+            Modifier.fillMaxWidth().focusRequester(focus)
+                .then(if (Store.demo) Modifier.semantics { contentDescription = "answer ${problem.answer}" } else Modifier),
             singleLine = true,
             textStyle = TextStyle(fontSize = 28.sp, textAlign = TextAlign.Center, color = p.text),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { check() }),
+            keyboardActions = KeyboardActions(onDone = { done() }, onGo = { done() }, onNext = { done() }, onSend = { done() }),
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,

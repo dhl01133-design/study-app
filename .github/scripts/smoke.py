@@ -267,6 +267,22 @@ if prob:
     time.sleep(1)
     still = find(lambda t: t.startswith("f(x) ="))
     log("wake after wrong answer + back: " + (still[0] if still else "closed (bad)"))
+    # answer correctly until it closes (demo mode exposes the answer as the field's content description)
+    for i in range(6):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+        raw = adb("shell", "cat", "/sdcard/ui.xml", check=False)
+        m = re.search(r'content-desc="answer (-?\d+)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', raw)
+        if not m:
+            break
+        x1, y1, x2, y2 = map(int, m.groups()[1:])
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        time.sleep(0.5)
+        adb("shell", "input", "text", m.group(1))
+        time.sleep(1.5)
+    open_now = find(lambda t: t.startswith("f(x) ="))
+    svc = adb("shell", "dumpsys", "activity", "services", PKG, check=False)
+    log("wake after correct answers: " + ("still open (bad)" if open_now else "closed") +
+        ", service " + ("still running (bad)" if "WakeService" in svc else "stopped") + f", answered {i}")
 start("--ez", "demoWakeStop", "true")
 time.sleep(2)
 log("wake after stop: " + ("still open (bad)" if find(lambda t: t.startswith("f(x) =")) else "closed"))
